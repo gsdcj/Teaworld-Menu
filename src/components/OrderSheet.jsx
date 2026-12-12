@@ -1,46 +1,6 @@
 // OrderSheet.jsx - Slide-up order summary with location-only input, WhatsApp handoff, and auto-clear
 import { useEffect, useState } from "react";
-
-// Formats the order and typed location into a clean WhatsApp message URL
-function buildWhatsAppUrl({
-  ownerPhone,
-  cartItems,
-  cartTotal,
-  locationNote,
-}) {
-  const cleanPhone = String(ownerPhone || "").replace(/[^\d]/g, "");
-  const formattedTotal = Number.isInteger(cartTotal)
-    ? cartTotal
-    : Number(cartTotal || 0).toFixed(2);
-
-  const itemLines = cartItems.map((item, idx) => {
-    const codePart = item.code ? `[#${item.code}] ` : "";
-    const variantPart = item.variant ? ` (${item.variant})` : "";
-    const lineTotal = item.price * item.quantity;
-    const formattedLineTotal = Number.isInteger(lineTotal)
-      ? lineTotal
-      : lineTotal.toFixed(2);
-
-    return `${idx + 1}. ${item.quantity}x ${codePart}${item.name}${variantPart} — QR ${formattedLineTotal}`;
-  });
-
-  const cleanLocation = String(locationNote || "").trim();
-
-  const lines = [
-    "*TEA WORLD · عالم الشاي — New Order*",
-    `📍 *Location:* ${cleanLocation || "Not specified"}`,
-    "",
-    "*Items:*",
-    ...itemLines,
-    "",
-    `*Total: QR ${formattedTotal}*`,
-  ];
-
-  const encodedMessage = encodeURIComponent(lines.join("\n"));
-  return cleanPhone
-    ? `https://wa.me/${cleanPhone}?text=${encodedMessage}`
-    : `https://wa.me/?text=${encodedMessage}`;
-}
+import { buildWhatsAppOrderUrl } from "../utils/whatsapp";
 
 export default function OrderSheet({
   isOpen,                    // Whether the slide-up order sheet is visible
@@ -73,9 +33,9 @@ export default function OrderSheet({
 
   const handleSendWhatsApp = (e) => {
     e.preventDefault();
-    if (cartItems.length === 0) return;
+    if (cartItems.length === 0 || !locationNote.trim()) return;
 
-    const url = buildWhatsAppUrl({
+    const url = buildWhatsAppOrderUrl({
       ownerPhone,
       cartItems,
       cartTotal,
@@ -84,10 +44,7 @@ export default function OrderSheet({
 
     window.open(url, "_blank", "noopener,noreferrer");
 
-    // Clear the order after placing it and close the drawer
-    onClearCart?.();
-    setLocationNote("");
-    onClose?.();
+    // The cart is kept in case the message is never sent; "Clear" empties it
   };
 
   return (
@@ -244,6 +201,7 @@ export default function OrderSheet({
                 <textarea
                   id="tw-location-input"
                   rows={2}
+                  required
                   value={locationNote}
                   onChange={(e) => setLocationNote(e.target.value)}
                   placeholder="Enter your location, area, street, building, or table..."

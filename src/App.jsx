@@ -8,6 +8,7 @@ import TeaLoader from "./components/TeaLoader";
 import OrderBar from "./components/OrderBar";
 import OrderSheet from "./components/OrderSheet";
 import InstallBanner from "./components/InstallBanner";
+import useCategoryScroll from "./hooks/useCategoryScroll";
 import { loadCart, saveCart, clearSavedCart } from "./utils/storage";
 
 const TEST_WHATSAPP_NUMBER = "97477124882";
@@ -231,7 +232,8 @@ export default function App() {
       return;
     }
 
-    window.requestAnimationFrame(() => {
+    // Two frames so the new list is on screen before scrolling
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       const targetEl = sectionRefs.current[categoryName];
       if (targetEl) {
         const headerOffset = 175;
@@ -242,43 +244,19 @@ export default function App() {
           behavior: "smooth",
         });
       }
-    });
+    }));
   };
 
-  // Sync active category pill as the user scrolls through grouped category sections
-  useEffect(() => {
-    if (loading || error || searchQuery.trim()) return;
-
-    const sectionElements = groupedSections
-      .map((sec) => sectionRefs.current[sec.category])
-      .filter(Boolean);
-
-    if (sectionElements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (Date.now() < scrollLockUntilRef.current) return;
-
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-
-        if (visible.length > 0) {
-          const cat = visible[0].target.getAttribute("data-category");
-          if (cat && cat !== selectedCategory) {
-            setSelectedCategory(cat);
-          }
-        }
-      },
-      {
-        rootMargin: "-180px 0px -65% 0px",
-        threshold: 0,
-      }
-    );
-
-    sectionElements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, [loading, error, searchQuery, groupedSections, selectedCategory]);
+  // Pills follow the scroll in "All"; a single category advances to the next at its end
+  const activeCategory = useCategoryScroll({
+    enabled: !loading && !error && !searchQuery.trim() && !isOrderSheetOpen,
+    categories,
+    items,
+    selectedCategory,
+    sectionRefs,
+    scrollLockUntilRef,
+    onAdvance: handleSelectCategory,
+  });
 
   return (
     <div className="min-h-screen bg-[#1D110D] text-[#FAF5F0] pb-28">
@@ -294,7 +272,7 @@ export default function App() {
       {!loading && !error && (
         <CategoryBar
           categories={categories}
-          selectedCategory={selectedCategory}
+          selectedCategory={activeCategory}
           onSelectCategory={handleSelectCategory}
           totalItemsCount={items.length}
         />

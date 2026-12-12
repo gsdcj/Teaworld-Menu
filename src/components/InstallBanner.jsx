@@ -3,6 +3,13 @@ import { useEffect, useState } from "react";
 
 const AUTO_HIDE_MS = 60000;
 
+// Catch the event even if it fires before the component mounts
+let earlyPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  earlyPrompt = e;
+});
+
 export default function InstallBanner() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [visible, setVisible] = useState(false);
@@ -25,6 +32,7 @@ export default function InstallBanner() {
       setVisible(false);
     }
 
+    if (earlyPrompt) handleBeforeInstallPrompt(earlyPrompt);
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
@@ -46,6 +54,7 @@ export default function InstallBanner() {
 
   const handleInstallClick = async () => {
     if (!deferredPrompt) return;
+    earlyPrompt = null;
     deferredPrompt.prompt();
     await deferredPrompt.userChoice;
     setDeferredPrompt(null);
@@ -63,7 +72,7 @@ export default function InstallBanner() {
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <img
-          src="/tea-world-logo.svg"
+          src="/tea-world-logo.png"
           alt="Tea World"
           className="h-9 w-9 shrink-0 rounded-lg bg-[#FAF5F0] p-0.5 object-contain"
         />

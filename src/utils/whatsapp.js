@@ -31,7 +31,7 @@ export function buildWhatsAppOrderUrl({
   const messageLines = [
     "*TEA WORLD · عالم الشاي — New Order*",
     customerName.trim() ? `• *Customer:* ${customerName.trim()}` : null,
-    locationNote.trim() ? `• *Location:* ${locationNote.trim()}` : null,
+    locationNote.trim() ? `📍 *Location:* ${locationNote.trim()}` : null,
     "",
     "*Items:*",
     ...itemLines,
