@@ -1,0 +1,19 @@
+{
+  "name": "TEA WORLD · عالم الشاي",
+  "short_name": "Tea World",
+  "description": "TEA WORLD · عالم الشاي — Order karak, burgers, juices, and meals via WhatsApp",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1D110D",
+  "theme_color": "#1D110D",
+  "icons": [
+    {
+      "src": "/tea-world-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

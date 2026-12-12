@@ -1,5 +1,4 @@
-// FeaturedBanner.jsx - Auto-scrolling, swipeable category/item highlight banner with TeaLoader lazy loading
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getItemImage } from "../utils/categoryImages";
 import TeaLoader from "./TeaLoader";
 
@@ -11,7 +10,7 @@ const DEFAULT_SLIDES = [
     description:
       "Slow-brewed spiced tea infused with aromatic saffron and creamy milk.",
     image:
-      "https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=900&q=80",
   },
   {
     id: "special-burger",
@@ -20,7 +19,7 @@ const DEFAULT_SLIDES = [
     description:
       "Golden crispy fillet layered with melted cheese, crisp lettuce, and signature sauce.",
     image:
-      "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80",
   },
   {
     id: "fresh-juices",
@@ -29,7 +28,7 @@ const DEFAULT_SLIDES = [
     description:
       "Chilled blended avocado layered with fresh fruit and rich creamy topping.",
     image:
-      "https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=900&q=80",
   },
   {
     id: "biryani-plates",
@@ -38,17 +37,73 @@ const DEFAULT_SLIDES = [
     description:
       "Fragrant basmati rice steamed with traditional herbs, spices, and tender cuts.",
     image:
-      "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80",
+      "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=900&q=80",
   },
 ];
 
+function buildSlidesFromMenu(menuItems, fallbackSlides) {
+  if (!Array.isArray(menuItems) || menuItems.length === 0) {
+    return fallbackSlides;
+  }
+
+  const picked = [];
+  const seenCategories = new Set();
+
+  for (const item of menuItems) {
+    if (!item?.name) continue;
+    const cat = item.category || "Menu";
+    if (!seenCategories.has(cat)) {
+      seenCategories.add(cat);
+      picked.push(item);
+    }
+    if (picked.length === 4) break;
+  }
+
+  if (picked.length < 4) {
+    for (const item of menuItems) {
+      if (!item?.name || picked.includes(item)) continue;
+      picked.push(item);
+      if (picked.length === 4) break;
+    }
+  }
+
+  if (picked.length === 0) return fallbackSlides;
+
+  return picked.map((item, idx) => {
+    const category = item.category || "Signature";
+    const priceLabel =
+      item.price !== undefined && item.price !== null
+        ? `QR ${item.price}`
+        : Array.isArray(item.variants) && item.variants[0]?.price
+        ? `From QR ${item.variants[0].price}`
+        : "";
+
+    const description =
+      item.description ||
+      (priceLabel
+        ? `${category} favorite · ${priceLabel}`
+        : `Freshly prepared ${category.toLowerCase()} from Tea World.`);
+
+    return {
+      id: item.id || item.code || `featured-${idx}`,
+      category,
+      name: item.name,
+      description,
+      image: item.image || item.img || "",
+    };
+  });
+}
+
 export default function FeaturedBanner({
-  slides = DEFAULT_SLIDES,
+  slides,
+  menuItems = [],
   autoPlayMs = 4000,
   onSelectCategory,
 }) {
-  const safeSlides =
-    Array.isArray(slides) && slides.length > 0 ? slides : DEFAULT_SLIDES;
+  const safeSlides = useMemo(() => {
+    if (Array.isArray(slides) && slides.length > 0) return slides;
+    return buildSlidesFromMenu(menuItems, DEFAULT_SLIDES);
+  }, [slides, menuItems]);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -109,7 +164,10 @@ export default function FeaturedBanner({
   };
 
   const currentSlide = safeSlides[activeIndex] || safeSlides[0];
-  const fallbackUrl = getItemImage({ category: currentSlide.category });
+  const fallbackUrl = getItemImage({
+    category: currentSlide.category,
+    name: currentSlide.name,
+  });
   const imageSrc = imgError
     ? fallbackUrl
     : currentSlide.image || fallbackUrl;
@@ -123,70 +181,66 @@ export default function FeaturedBanner({
       onTouchEnd={handleTouchEnd}
       className="px-4 pt-3 pb-1 select-none"
     >
-      <div className="relative overflow-hidden rounded-2xl bg-[#2A1914] border border-[#442A21] shadow-lg">
-        <div className="flex items-stretch min-h-[136px]">
-          <div className="flex-1 p-3.5 flex flex-col justify-between min-w-0">
-            <div>
-              {currentSlide.category && (
-                <span className="inline-block rounded-full bg-[#B91C1C]/25 border border-[#B91C1C]/50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FBBF24] mb-1.5">
-                  {currentSlide.category}
-                </span>
-              )}
+      <div className="relative overflow-hidden rounded-2xl bg-[#2A1914] border border-[#442A21] shadow-lg min-h-[156px] flex flex-col justify-between">
+        {!imgLoaded && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#1D110D]/80">
+            <TeaLoader label={null} size="sm" />
+          </div>
+        )}
 
-              <h2 className="text-sm font-extrabold text-[#FAF5F0] leading-snug line-clamp-1">
-                {currentSlide.name}
-              </h2>
+        <img
+          key={imageSrc}
+          src={imageSrc}
+          alt={currentSlide.name}
+          loading="lazy"
+          onLoad={() => setImgLoaded(true)}
+          onError={() => {
+            setImgError(true);
+            setImgLoaded(true);
+          }}
+          className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-300 ${
+            imgLoaded ? "opacity-100" : "opacity-0"
+          }`}
+        />
 
-              <p className="mt-1 text-xs text-[#C4A99B] leading-relaxed line-clamp-2">
-                {currentSlide.description}
-              </p>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#140B08]/95 via-[#1D110D]/80 to-[#140B08]/45"
+        />
+
+        <div className="relative z-10 p-4 flex flex-col justify-between flex-1">
+          <div>
+            {currentSlide.category && (
+              <span className="inline-block rounded-full bg-[#B91C1C]/80 border border-[#FBBF24]/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FBBF24] mb-1.5 backdrop-blur-xs">
+                {currentSlide.category}
+              </span>
+            )}
+
+            <h2 className="text-base font-extrabold text-[#FAF5F0] leading-snug line-clamp-1 drop-shadow">
+              {currentSlide.name}
+            </h2>
+
+            <p className="mt-1 text-xs text-[#E5D3C8] leading-relaxed line-clamp-2 max-w-[82%] drop-shadow">
+              {currentSlide.description}
+            </p>
+          </div>
+
+          {onSelectCategory && currentSlide.category && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => onSelectCategory(currentSlide.category)}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#2A1914]/90 border border-[#FBBF24]/40 px-2.5 py-1 text-[11px] font-semibold text-[#FBBF24] hover:bg-[#3A221B] transition"
+              >
+                <span>Explore {currentSlide.category}</span>
+                <span aria-hidden="true">→</span>
+              </button>
             </div>
-
-            {onSelectCategory && currentSlide.category && (
-              <div className="mt-2.5">
-                <button
-                  type="button"
-                  onClick={() => onSelectCategory(currentSlide.category)}
-                  className="text-[11px] font-semibold text-[#FBBF24] hover:underline inline-flex items-center gap-1"
-                >
-                  <span>Explore {currentSlide.category}</span>
-                  <span aria-hidden="true">→</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="relative w-28 sm:w-36 shrink-0 bg-[#1D110D] flex items-center justify-center overflow-hidden">
-            {!imgLoaded && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <TeaLoader label={null} size="sm" />
-              </div>
-            )}
-
-            <img
-              key={imageSrc}
-              src={imageSrc}
-              alt={currentSlide.name}
-              loading="lazy"
-              onLoad={() => setImgLoaded(true)}
-              onError={() => {
-                setImgError(true);
-                setImgLoaded(true);
-              }}
-              className={`h-full w-full object-cover transition-opacity duration-300 ${
-                imgLoaded ? "opacity-100" : "opacity-0"
-              }`}
-            />
-
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#2A1914] via-transparent to-transparent"
-            />
-          </div>
+          )}
         </div>
 
         {safeSlides.length > 1 && (
-          <div className="flex items-center justify-between px-3.5 py-2 bg-[#1D110D]/70 border-t border-[#442A21]/70">
+          <div className="relative z-10 flex items-center justify-between px-4 py-2 bg-[#140B08]/80 border-t border-[#442A21]/60 backdrop-blur-xs">
             <div
               className="flex items-center gap-1.5"
               role="tablist"
@@ -205,14 +259,14 @@ export default function FeaturedBanner({
                     className={`h-1.5 rounded-full transition-all ${
                       isActive
                         ? "w-5 bg-[#FBBF24]"
-                        : "w-1.5 bg-[#5A382C] hover:bg-[#7A4D3D]"
+                        : "w-1.5 bg-[#8E6E5E]/70 hover:bg-[#C4A99B]"
                     }`}
                   />
                 );
               })}
             </div>
 
-            <span className="text-[10px] text-[#9E8274]">Swipe or tap</span>
+            <span className="text-[10px] text-[#C4A99B]">Swipe or tap</span>
           </div>
         )}
       </div>

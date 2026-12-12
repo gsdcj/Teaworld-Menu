@@ -1,5 +1,5 @@
-// App.jsx - Main Tea World PWA container connecting menu data, filters, persistent cart, and WhatsApp checkout
-import { useEffect, useMemo, useState } from "react";
+// App.jsx
+import { useEffect, useMemo, useRef, useState } from "react";
 import Header from "./components/Header";
 import CategoryBar from "./components/CategoryBar";
 import FeaturedBanner from "./components/FeaturedBanner";
@@ -7,11 +7,11 @@ import MenuItemRow from "./components/MenuItemRow";
 import TeaLoader from "./components/TeaLoader";
 import OrderBar from "./components/OrderBar";
 import OrderSheet from "./components/OrderSheet";
+import InstallBanner from "./components/InstallBanner";
 import { loadCart, saveCart, clearSavedCart } from "./utils/storage";
 
 const TEST_WHATSAPP_NUMBER = "97477124882";
 
-// Normalizes raw JSON into { categories: string[], items: object[] }
 function normalizeMenuData(rawData) {
   const rawCategories = Array.isArray(rawData?.categories)
     ? rawData.categories
@@ -22,7 +22,6 @@ function normalizeMenuData(rawData) {
     ? rawData
     : [];
 
-  // Map category IDs to display names in case items reference categoryId
   const categoryIdToName = new Map();
   const categoryNames = [];
 
@@ -54,7 +53,6 @@ function normalizeMenuData(rawData) {
     };
   });
 
-  // If JSON didn't provide a separate categories array, derive unique categories from items
   const finalCategories =
     categoryNames.length > 0
       ? categoryNames
@@ -72,15 +70,15 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Filter & UI drawer states
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [isOrderSheetOpen, setIsOrderSheetOpen] = useState(false);
 
-  // Persistent cart initialized from localStorage
   const [cartItems, setCartItems] = useState(() => loadCart());
 
-  // Fetch /menu-data.json on mount
+  const sectionRefs = useRef({});
+  const scrollLockUntilRef = useRef(0);
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -117,12 +115,10 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
-  // Sync cart changes to localStorage
   useEffect(() => {
     saveCart(cartItems);
   }, [cartItems]);
 
-  // Cart totals derived from cartItems
   const { cartCount, cartTotal } = useMemo(() => {
     return cartItems.reduce(
       (acc, entry) => {
@@ -136,7 +132,6 @@ export default function App() {
     );
   }, [cartItems]);
 
-  // Add item (or increment existing variant line item)
   const handleAddItem = (newEntry) => {
     setCartItems((prev) => {
       const existingIndex = prev.findIndex(
@@ -156,7 +151,6 @@ export default function App() {
     });
   };
 
-  // Increment, decrement, or remove item when quantity reaches 0
   const handleUpdateQuantity = (cartKey, nextQuantity) => {
     setCartItems((prev) => {
       if (nextQuantity <= 0) {
@@ -168,13 +162,11 @@ export default function App() {
     });
   };
 
-  // Clear entire cart
   const handleClearCart = () => {
     setCartItems([]);
     clearSavedCart();
   };
 
-  // Filter items by selected category and live search query
   const filteredItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
@@ -206,7 +198,6 @@ export default function App() {
     });
   }, [items, selectedCategory, searchQuery]);
 
-  // Group filtered items by category when viewing "all" for clean section headers
   const groupedSections = useMemo(() => {
     if (selectedCategory !== "all") {
       return [
@@ -230,9 +221,69 @@ export default function App() {
     }));
   }, [filteredItems, selectedCategory]);
 
+  // Smoothly jump to a category section and lock scroll-sync briefly during animation
+  const handleSelectCategory = (categoryName) => {
+    scrollLockUntilRef.current = Date.now() + 700;
+    setSelectedCategory(categoryName);
+
+    if (categoryName === "all") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    window.requestAnimationFrame(() => {
+      const targetEl = sectionRefs.current[categoryName];
+      if (targetEl) {
+        const headerOffset = 175;
+        const elementTop =
+          targetEl.getBoundingClientRect().top + window.scrollY - headerOffset;
+        window.scrollTo({
+          top: Math.max(0, elementTop),
+          behavior: "smooth",
+        });
+      }
+    });
+  };
+
+  // Sync active category pill as the user scrolls through grouped category sections
+  useEffect(() => {
+    if (loading || error || searchQuery.trim()) return;
+
+    const sectionElements = groupedSections
+      .map((sec) => sectionRefs.current[sec.category])
+      .filter(Boolean);
+
+    if (sectionElements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (Date.now() < scrollLockUntilRef.current) return;
+
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+
+        if (visible.length > 0) {
+          const cat = visible[0].target.getAttribute("data-category");
+          if (cat && cat !== selectedCategory) {
+            setSelectedCategory(cat);
+          }
+        }
+      },
+      {
+        rootMargin: "-180px 0px -65% 0px",
+        threshold: 0,
+      }
+    );
+
+    sectionElements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [loading, error, searchQuery, groupedSections, selectedCategory]);
+
   return (
     <div className="min-h-screen bg-[#1D110D] text-[#FAF5F0] pb-28">
-      {/* Sticky Top Header with Branding, Search & Cart Trigger */}
+      <InstallBanner />
+
       <Header
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -240,17 +291,15 @@ export default function App() {
         onOpenCart={() => setIsOrderSheetOpen(true)}
       />
 
-      {/* Sticky Horizontal Category Strip + Full Category Modal */}
       {!loading && !error && (
         <CategoryBar
           categories={categories}
           selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
+          onSelectCategory={handleSelectCategory}
           totalItemsCount={items.length}
         />
       )}
 
-      {/* Main Content Area */}
       <main className="mx-auto max-w-2xl">
         {loading ? (
           <div className="flex min-h-[60vh] items-center justify-center px-4">
@@ -267,19 +316,18 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* Auto-scrolling, swipeable signature banner (hidden during active search) */}
             {!searchQuery.trim() && (
               <FeaturedBanner
+                menuItems={items}
                 onSelectCategory={(catName) => {
                   const matched = categories.find(
                     (c) => c.toLowerCase() === catName.toLowerCase()
                   );
-                  if (matched) setSelectedCategory(matched);
+                  handleSelectCategory(matched || catName);
                 }}
               />
             )}
 
-            {/* Menu Results Summary & Reset Filter Pill */}
             <div className="flex items-center justify-between px-4 pt-4 pb-2">
               <p className="text-xs font-semibold text-[#C4A99B]">
                 Showing{" "}
@@ -309,7 +357,6 @@ export default function App() {
               )}
             </div>
 
-            {/* Menu Item Sections */}
             {filteredItems.length === 0 ? (
               <div className="px-4 py-12 text-center">
                 <div className="rounded-2xl bg-[#2A1914] border border-[#442A21] p-6">
@@ -325,8 +372,14 @@ export default function App() {
             ) : (
               <div className="space-y-6 px-4 pt-1">
                 {groupedSections.map((section) => (
-                  <section key={section.category} className="space-y-2.5">
-                    {/* Category Section Heading */}
+                  <section
+                    key={section.category}
+                    data-category={section.category}
+                    ref={(el) => {
+                      sectionRefs.current[section.category] = el;
+                    }}
+                    className="space-y-2.5 scroll-mt-44"
+                  >
                     <div className="flex items-center justify-between border-b border-[#442A21] pb-1.5">
                       <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#FBBF24]">
                         {section.category}
@@ -336,7 +389,6 @@ export default function App() {
                       </span>
                     </div>
 
-                    {/* Menu Items in Category */}
                     <div className="space-y-2.5">
                       {section.items.map((item) => (
                         <MenuItemRow
@@ -356,14 +408,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating Bottom Order Summary Bar */}
       <OrderBar
         cartCount={cartCount}
         cartTotal={cartTotal}
         onOpenCart={() => setIsOrderSheetOpen(true)}
       />
 
-      {/* Slide-Up WhatsApp Checkout Drawer */}
       <OrderSheet
         isOpen={isOrderSheetOpen}
         onClose={() => setIsOrderSheetOpen(false)}
@@ -376,4 +426,3 @@ export default function App() {
     </div>
   );
 }
-

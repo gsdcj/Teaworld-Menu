@@ -1,4 +1,4 @@
-// OrderSheet.jsx - Slide-up order summary with manual location input and WhatsApp handoff
+// OrderSheet.jsx - Slide-up order summary with location-only input, WhatsApp handoff, and auto-clear
 import { useEffect, useState } from "react";
 
 // Formats the order and typed location into a clean WhatsApp message URL
@@ -6,7 +6,6 @@ function buildWhatsAppUrl({
   ownerPhone,
   cartItems,
   cartTotal,
-  customerName,
   locationNote,
 }) {
   const cleanPhone = String(ownerPhone || "").replace(/[^\d]/g, "");
@@ -25,16 +24,17 @@ function buildWhatsAppUrl({
     return `${idx + 1}. ${item.quantity}x ${codePart}${item.name}${variantPart} — QR ${formattedLineTotal}`;
   });
 
+  const cleanLocation = String(locationNote || "").trim();
+
   const lines = [
     "*TEA WORLD · عالم الشاي — New Order*",
-    customerName.trim() ? `• *Customer:* ${customerName.trim()}` : null,
-    locationNote.trim() ? `• *Location:* ${locationNote.trim()}` : null,
+    `📍 *Location:* ${cleanLocation || "Not specified"}`,
     "",
     "*Items:*",
     ...itemLines,
     "",
     `*Total: QR ${formattedTotal}*`,
-  ].filter((line) => line !== null);
+  ];
 
   const encodedMessage = encodeURIComponent(lines.join("\n"));
   return cleanPhone
@@ -49,9 +49,8 @@ export default function OrderSheet({
   cartTotal = 0,             // Total cost in QR
   onUpdateQuantity,          // Callback: (cartKey, nextQuantity) => void
   onClearCart,               // Callback: () => void
-  ownerPhone = "97450000000", // Default demo WhatsApp number (Qatar 974 + 8 digits)
+  ownerPhone = "97477124882", // Tea World WhatsApp order number
 }) {
-  const [customerName, setCustomerName] = useState("");
   const [locationNote, setLocationNote] = useState("");
 
   // Allow closing with Escape key
@@ -80,11 +79,15 @@ export default function OrderSheet({
       ownerPhone,
       cartItems,
       cartTotal,
-      customerName,
       locationNote,
     });
 
     window.open(url, "_blank", "noopener,noreferrer");
+
+    // Clear the order after placing it and close the drawer
+    onClearCart?.();
+    setLocationNote("");
+    onClose?.();
   };
 
   return (
@@ -113,7 +116,7 @@ export default function OrderSheet({
               Your Order
             </h2>
             <p className="text-xs text-[#C4A99B]">
-              Review items, add location & send via WhatsApp
+              Review items, add location &amp; send via WhatsApp
             </p>
           </div>
 
@@ -139,7 +142,7 @@ export default function OrderSheet({
           </div>
         </div>
 
-        {/* Scrollable Content: Cart items + Customer/Location inputs */}
+        {/* Scrollable Content: Cart items + Location input */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {cartItems.length === 0 ? (
             <div className="py-12 text-center">
@@ -226,45 +229,26 @@ export default function OrderSheet({
                 })}
               </div>
 
-              {/* Manual Name & Location Input Form */}
+              {/* Location-Only Input Form */}
               <form
                 id="whatsapp-order-form"
                 onSubmit={handleSendWhatsApp}
-                className="space-y-3 rounded-2xl bg-[#1D110D] border border-[#442A21] p-3.5"
+                className="rounded-2xl bg-[#1D110D] border border-[#442A21] p-3.5"
               >
-                <div>
-                  <label
-                    htmlFor="tw-customer-name"
-                    className="block text-[11px] font-semibold text-[#C4A99B] mb-1"
-                  >
-                    Name (optional)
-                  </label>
-                  <input
-                    id="tw-customer-name"
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="e.g. Hassan"
-                    className="w-full rounded-xl bg-[#2A1914] border border-[#442A21] px-3 py-2 text-xs text-[#FAF5F0] placeholder-[#9E8274] focus:border-[#F59E0B] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="tw-location-input"
-                    className="block text-[11px] font-semibold text-[#C4A99B] mb-1"
-                  >
-                    Location / Address / Notes
-                  </label>
-                  <textarea
-                    id="tw-location-input"
-                    rows={2}
-                    value={locationNote}
-                    onChange={(e) => setLocationNote(e.target.value)}
-                    placeholder="Type your area, street, building, table, or note..."
-                    className="w-full rounded-xl bg-[#2A1914] border border-[#442A21] px-3 py-2 text-xs text-[#FAF5F0] placeholder-[#9E8274] focus:border-[#F59E0B] focus:outline-none resize-none"
-                  />
-                </div>
+                <label
+                  htmlFor="tw-location-input"
+                  className="block text-[11px] font-semibold text-[#C4A99B] mb-1"
+                >
+                  Location
+                </label>
+                <textarea
+                  id="tw-location-input"
+                  rows={2}
+                  value={locationNote}
+                  onChange={(e) => setLocationNote(e.target.value)}
+                  placeholder="Enter your location, area, street, building, or table..."
+                  className="w-full rounded-xl bg-[#2A1914] border border-[#442A21] px-3 py-2 text-xs text-[#FAF5F0] placeholder-[#9E8274] focus:border-[#F59E0B] focus:outline-none resize-none"
+                />
               </form>
             </>
           )}

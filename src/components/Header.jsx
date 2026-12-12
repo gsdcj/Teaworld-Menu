@@ -1,4 +1,6 @@
 // Header.jsx - Sticky top header styled to match Tea World's actual brand palette
+import TeaLoader from "./TeaLoader";
+
 export default function Header({
   searchQuery,     // Current text inside the search input
   onSearchChange,  // Function to update searchQuery when typing or clearing
@@ -11,24 +13,9 @@ export default function Header({
       {/* Top row: Bilingual Tea World branding on the left, Cart button on the right */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2.5">
-          {/* Crimson & Golden Tea emblem inspired by the Tea World cup logo */}
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#B91C1C] border border-[#F59E0B]/40 text-[#FBBF24] shadow-sm">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-5 w-5"
-            >
-              <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
-              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
-              <line x1="6" x2="6" y1="2" y2="4" />
-              <line x1="10" x2="10" y1="2" y2="4" />
-              <line x1="14" x2="14" y1="2" y2="4" />
-            </svg>
+          {/* Animated TeaLoader SVG emblem next to the title */}
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2A1914] border border-[#F59E0B]/40 shadow-sm overflow-hidden">
+            <TeaLoader label={null} size="sm" />
           </div>
 
           {/* Shop Name (English + Arabic) & Branches Subtitle */}
@@ -118,4 +105,3 @@ export default function Header({
     </header>
   );
 }
-

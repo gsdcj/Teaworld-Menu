@@ -1,8 +1,7 @@
-// CategoryBar.jsx - Horizontal category strip with a quick-jump trigger for all 41 categories
-import { useState } from "react";
+// CategoryBar.jsx - Horizontal category strip with auto-scroll sync and quick-jump modal
+import { useEffect, useRef, useState } from "react";
 import CategoryModal from "./CategoryModal";
 
-// Helper to normalize category entries whether they are strings or objects like { id, name }
 function getCategoryName(category) {
   if (typeof category === "string") return category;
   return category?.name || category?.title || String(category);
@@ -16,29 +15,38 @@ function getCategoryKey(category, index) {
 }
 
 export default function CategoryBar({
-  categories = [],       // List of 41 categories from menu-data.json
-  selectedCategory,      // Currently active category name or "all"
-  onSelectCategory,      // Callback when a category pill is tapped
-  totalItemsCount = 0,   // Total items count displayed on the "All" button
+  categories = [],
+  selectedCategory,
+  onSelectCategory,
+  totalItemsCount = 0,
 }) {
-  // Controls whether the full 41-category picker modal is open
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const pillRefs = useRef({});
+
+  // Scroll the active pill into view smoothly whenever selectedCategory changes
+  useEffect(() => {
+    const activeEl = pillRefs.current[selectedCategory];
+    if (activeEl && typeof activeEl.scrollIntoView === "function") {
+      activeEl.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "center",
+      });
+    }
+  }, [selectedCategory]);
 
   return (
     <>
-      {/* Sticky sub-bar right below Header (top offset adjusts cleanly on mobile) */}
       <nav
         aria-label="Menu categories"
         className="sticky top-[116px] z-20 flex items-center gap-2 overflow-x-auto bg-[#1D110D]/95 backdrop-blur-md border-b border-[#442A21] px-4 py-2.5 [&::-webkit-scrollbar]:hidden"
       >
-        {/* Button to open the full 41-category grid modal */}
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
           aria-label="Browse all categories"
           className="shrink-0 flex items-center gap-1.5 rounded-full bg-[#2A1914] border border-[#F59E0B]/40 px-3 py-1.5 text-xs font-semibold text-[#FBBF24] hover:bg-[#362019] active:scale-95 transition"
         >
-          {/* 2x2 grid icon */}
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
@@ -57,8 +65,10 @@ export default function CategoryBar({
           <span>Categories ({categories.length})</span>
         </button>
 
-        {/* "All" category filter pill */}
         <button
+          ref={(el) => {
+            pillRefs.current["all"] = el;
+          }}
           type="button"
           onClick={() => onSelectCategory("all")}
           className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
@@ -70,7 +80,6 @@ export default function CategoryBar({
           All ({totalItemsCount})
         </button>
 
-        {/* Horizontal list of individual menu categories */}
         {categories.map((category, index) => {
           const name = getCategoryName(category);
           const isSelected = selectedCategory === name;
@@ -78,6 +87,9 @@ export default function CategoryBar({
           return (
             <button
               key={getCategoryKey(category, index)}
+              ref={(el) => {
+                pillRefs.current[name] = el;
+              }}
               type="button"
               onClick={() => onSelectCategory(name)}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
@@ -92,7 +104,6 @@ export default function CategoryBar({
         })}
       </nav>
 
-      {/* Modal for jumping directly to any of the 41 categories */}
       <CategoryModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -107,4 +118,3 @@ export default function CategoryBar({
     </>
   );
 }
-
