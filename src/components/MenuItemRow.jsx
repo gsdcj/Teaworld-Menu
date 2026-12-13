@@ -152,7 +152,7 @@ export default function MenuItemRow({
       {/* Right: Live variant price in QR + Add or Quantity Stepper */}
       <div className="flex flex-col items-end justify-between shrink-0 gap-2">
         <span className="text-sm font-extrabold text-[#FBBF24] whitespace-nowrap">
-          QR {displayPrice}
+          {displayPrice > 0 ? `QR ${displayPrice}` : "On request"}
         </span>
 
         {quantity === 0 ? (

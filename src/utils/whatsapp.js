@@ -25,7 +25,7 @@ export function buildWhatsAppOrderUrl({
     const variantPart = item.variant ? ` (${item.variant})` : "";
     const lineTotal = (Number(item.price) || 0) * (Number(item.quantity) || 0);
 
-    return `${idx + 1}. ${item.quantity}x ${codePart}${item.name}${variantPart} — QR ${formatQr(lineTotal)}`;
+    return `${idx + 1}. ${item.quantity}x ${codePart}${item.name}${variantPart} — ${item.price > 0 ? `QR ${formatQr(lineTotal)}` : "Price on request"}`;
   });
 
   const messageLines = [
@@ -36,7 +36,7 @@ export function buildWhatsAppOrderUrl({
     "*Items:*",
     ...itemLines,
     "",
-    `*Total: QR ${formatQr(cartTotal)}*`,
+    `*Total: QR ${formatQr(cartTotal)}*${cartItems.some((i) => !(i.price > 0)) ? " + items priced on request" : ""}`,
   ].filter((line) => line !== null);
 
   const encodedText = encodeURIComponent(messageLines.join("\n"));

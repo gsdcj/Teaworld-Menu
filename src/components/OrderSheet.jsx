@@ -144,7 +144,7 @@ export default function OrderSheet({
                             </span>
                           )}
                           <span className="text-[#9E8274]">
-                            QR {item.price} each
+                            {item.price > 0 ? `QR ${item.price} each` : "Price on request"}
                           </span>
                         </div>
                       </div>
@@ -178,7 +178,7 @@ export default function OrderSheet({
                         </div>
 
                         <span className="w-14 text-right text-xs font-extrabold text-[#FAF5F0]">
-                          QR {formattedLineTotal}
+                          {item.price > 0 ? `QR ${formattedLineTotal}` : "Ask"}
                         </span>
                       </div>
                     </div>
