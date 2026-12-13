@@ -26,11 +26,14 @@ export default function CategoryBar({
   // Scroll the active pill into view smoothly whenever selectedCategory changes
   useEffect(() => {
     const activeEl = pillRefs.current[selectedCategory];
-    if (activeEl && typeof activeEl.scrollIntoView === "function") {
-      activeEl.scrollIntoView({
+    const bar = activeEl?.parentElement;
+    if (bar) {
+      // Move only the pill strip, so the page's own scroll animation isn't interrupted
+      const pill = activeEl.getBoundingClientRect();
+      const box = bar.getBoundingClientRect();
+      bar.scrollBy({
+        left: pill.left + pill.width / 2 - (box.left + box.width / 2),
         behavior: "smooth",
-        block: "nearest",
-        inline: "center",
       });
     }
   }, [selectedCategory]);

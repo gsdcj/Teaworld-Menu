@@ -1,9 +1,9 @@
-const CACHE_NAME = "tea-world-v1";
+const CACHE_NAME = "tea-world-v2";
 const CORE_ASSETS = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
-  "/tea-world-logo.svg",
+  "/tea-world-logo.png",
   "/menu-data.json",
 ];
 
@@ -43,6 +43,22 @@ self.addEventListener("fetch", (event) => {
           return res;
         })
         .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Network-first for the page itself so new deploys reach customers
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match("/index.html"))
     );
     return;
   }
